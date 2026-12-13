@@ -1,0 +1,11 @@
+User-agent: *
+Allow: /
+Disallow: /profile
+Disallow: /orders
+Disallow: /tickets
+Disallow: /track
+Disallow: /track-hire
+Disallow: /track-ticket
+Disallow: /track-order
+
+Sitemap: https://jangidcuts.dpdns.org/sitemap.xml
