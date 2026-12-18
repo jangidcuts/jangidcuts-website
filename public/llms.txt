@@ -33,7 +33,6 @@ Website: https://jangidcuts.dpdns.org/
 - [Support](https://jangidcuts.dpdns.org/support)
 - [Contact](https://jangidcuts.dpdns.org/contact)
 - [Social links](https://jangidcuts.dpdns.org/social)
-- [Track hire request](https://jangidcuts.dpdns.org/track-hire)
 
 ## Policies
 - [Terms and Conditions](https://jangidcuts.dpdns.org/terms)
@@ -44,7 +43,8 @@ Website: https://jangidcuts.dpdns.org/
 ## Social
 - Instagram: https://www.instagram.com/jangidcuts/
 - YouTube: https://www.youtube.com/@jangidcuts
-- Facebook: https://www.facebook.com/jangidcutss/
+- Facebook: https://www.facebook.com/jangidcuts
+- Threads: https://www.threads.com/@jangidcuts
 - X: https://x.com/jangidcuts
 - Telegram: https://t.me/jangidcuts
-- Pinterest: https://www.pinterest.com/jangidcuts/
+
