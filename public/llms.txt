@@ -2,7 +2,7 @@
 
 > Jangid Cuts is the portfolio and services website of Prashant Jangid, a video editor and graphic designer based in Jaipur, India. Clients can view his work, hire him for video editing and design projects, and buy digital products from his store.
 
-Website: https://jangidcuts.dpdns.org/
+Website: https://jangidcuts.com/
 
 ## About
 - Owner: Prashant Jangid
@@ -20,25 +20,25 @@ Website: https://jangidcuts.dpdns.org/
 - Thumbnails and graphics
 
 ## Main pages
-- [Home](https://jangidcuts.dpdns.org/): introduction, highlights, selected work and client reviews
-- [Portfolio](https://jangidcuts.dpdns.org/portfolio): videos and graphic design work
-- [Services](https://jangidcuts.dpdns.org/services): what is offered and how to request a quote
-- [Store](https://jangidcuts.dpdns.org/store): digital products and packs
-- [About](https://jangidcuts.dpdns.org/about): about Prashant Jangid
-- [How I Work](https://jangidcuts.dpdns.org/how-i-work): working process
-- [Resume](https://jangidcuts.dpdns.org/resume): resume and experience
+- [Home](https://jangidcuts.com/): introduction, highlights, selected work and client reviews
+- [Portfolio](https://jangidcuts.com/portfolio): videos and graphic design work
+- [Services](https://jangidcuts.com/services): what is offered and how to request a quote
+- [Store](https://jangidcuts.com/store): digital products and packs
+- [About](https://jangidcuts.com/about): about Prashant Jangid
+- [How I Work](https://jangidcuts.com/how-i-work): working process
+- [Resume](https://jangidcuts.com/resume): resume and experience
 
 ## Help and contact
-- [FAQ](https://jangidcuts.dpdns.org/faq)
-- [Support](https://jangidcuts.dpdns.org/support)
-- [Contact](https://jangidcuts.dpdns.org/contact)
-- [Social links](https://jangidcuts.dpdns.org/social)
+- [FAQ](https://jangidcuts.com/faq)
+- [Support](https://jangidcuts.com/support)
+- [Contact](https://jangidcuts.com/contact)
+- [Social links](https://jangidcuts.com/social)
 
 ## Policies
-- [Terms and Conditions](https://jangidcuts.dpdns.org/terms)
-- [Privacy and Refund Policy](https://jangidcuts.dpdns.org/privacy)
-- [Licence](https://jangidcuts.dpdns.org/licence)
-- [Shipping, Delivery and Cancellation](https://jangidcuts.dpdns.org/shipping)
+- [Terms and Conditions](https://jangidcuts.com/terms)
+- [Privacy and Refund Policy](https://jangidcuts.com/privacy)
+- [Licence](https://jangidcuts.com/licence)
+- [Shipping, Delivery and Cancellation](https://jangidcuts.com/shipping)
 
 ## Social
 - Instagram: https://www.instagram.com/jangidcuts/
