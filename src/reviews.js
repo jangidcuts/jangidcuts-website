@@ -31,7 +31,7 @@ export function reviewOpen(h) { return +h.review_open === 1 || (hireKind(h) === 
 export async function reviewInvite(env, h, origin, tpl = 'hire_review', status = '') {
   let token = h.review_token;
   if (!token || token.length < 20) token = rand(16);
-  const base = origin || 'https://jangidcuts.jangidcuts.com';
+  const base = origin || 'https://jangidcuts.com';
   const link = `${base}/track-hire?n=${encodeURIComponent(h.number)}&r=${token}`;
   const first = String(h.name || '').trim().split(/\s+/)[0] || 'there';
   const r = await sendTemplate(env, tpl, h.email, { name: first, number: h.number, link, status: status || (tpl === 'hire_review' ? 'Completed' : 'Active (ongoing)') }, { ref: h.number });
