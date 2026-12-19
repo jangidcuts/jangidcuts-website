@@ -123,7 +123,7 @@ export function setOrigin(o) { if (o) ORIGIN = o; }
 // Oct 29: own domain. Once a request has reached the site on https://jangidcuts.dpdns.org (proof the domain + HTTPS are live),
 // every email link and the sitemap use it; until then they use the address the visitor used (workers.dev keeps working).
 export const PUBLIC_HOST = 'jangidcuts.dpdns.org';
-export const WORKERS_ORIGIN = 'https://jangidcuts.jangidcuts.workers.dev';
+export const WORKERS_ORIGIN = 'https://jangidcuts.com';
 let PUB_LIVE = false;
 export async function markPublicLive(env) { if (PUB_LIVE) return; PUB_LIVE = true; try { if (env.CACHE && !(await env.CACHE.get('pub_live'))) await env.CACHE.put('pub_live', '1'); } catch { } }
 export async function publicLive(env) { if (PUB_LIVE) return true; try { if (env && env.CACHE && (await env.CACHE.get('pub_live'))) PUB_LIVE = true; } catch { } return PUB_LIVE; }
