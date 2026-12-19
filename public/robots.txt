@@ -8,4 +8,4 @@ Disallow: /track-hire
 Disallow: /track-ticket
 Disallow: /track-order
 
-Sitemap: https://jangidcuts.dpdns.org/sitemap.xml
+Sitemap: https://jangidcuts.com/sitemap.xml
