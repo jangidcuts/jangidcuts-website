@@ -28,7 +28,7 @@ var low=function(){return d.classList.contains('anim-low')};
 var st=document.createElement('style');st.id='jcNavCss';
 var E='cubic-bezier(.2,.8,.2,1)',sel=['body>.topbar','body>.subnav'],items='#main>*:not(#app):not(.loader):not(.hero):not(script),#app>*>*,#app>*:not(.wrap):not(.watch)';
 var stag='';for(var n=1;n<=8;n++){stag+='html.jc-enter #main>*:not(#app):nth-child('+n+'),html.jc-enter #app>*>*:nth-child('+n+'){animation-delay:'+(60+(n-1)*55)+'ms}'}
-st.textContent='@view-transition{navigation:auto}::view-transition-old(root),::view-transition-new(root){animation-duration:.18s}'+
+st.textContent='@view-transition{navigation:none}::view-transition-old(root),::view-transition-new(root){animation-duration:.18s}'+
 '#jcNav{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;background:var(--bg,#000101);opacity:0;visibility:hidden;transition:opacity .22s ease,visibility 0s linear .22s;pointer-events:none}'+
 'html[data-theme="light"] #jcNav{background:var(--bg,#EEF6F4)}'+
 '#jcNav.on{opacity:1;visibility:visible;transition:opacity .14s ease,visibility 0s;pointer-events:auto}'+
