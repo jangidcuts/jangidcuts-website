@@ -52,7 +52,7 @@ var enterT=0;window.JC_ENTER=function(){clearTimeout(enterT);d.classList.remove(
 /* Nov 1 (Prashant 10:34 PM): the black JANGID CUTS screen is the FIRST page of a visit only. On every later page change in the same
    tab session the top bar stays as it is, only the page content waits (no brand screen, no hold) and rises in when drawn; the brand
    screen comes back only if a page is really slow (> 0.9 s). */
-var Q=false;try{Q=S.getItem('jc-s1')==='1';S.setItem('jc-s1','1')}catch(e){}
+var Q=false;try{Q=S.getItem('jc-s1')==='9';S.setItem('jc-s1','1')}catch(e){}
 if(Q){d.classList.add('jc-quiet');MIN=0}
 var slowT=0,on=false,show=function(){if(gated())return;on=true;d.classList.add('jc-busy');
  if(Q){d.classList.add('jc-wait');clearTimeout(slowT);slowT=setTimeout(function(){if(on)el.classList.add('on')},900)}else el.classList.add('on')};
