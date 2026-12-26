@@ -1,5 +1,5 @@
 import { J, err, fail, now, rand, clean, sha256, isEmail, ip, readJson, cookie, setCookie, getContent, getKey, nextNumber, newRef, limitOrFail, rateLimit,
-  newSession, sessionOf, publicUser, findOrCreateUser, hashPw, pwProblem, totpOk, dayStr, logEvent, SESSION_COOKIE, decrypt, normRef, parseRef, refClosed, ownerEmails } from './lib.js';
+  newSession, sessionOf, publicUser, findOrCreateUser, hashPw, pwProblem, totpOk, dayStr, logEvent, SESSION_COOKIE, decrypt, normRef, parseRef, refClosed, ownerEmails, logConsent, adultFromDob } from './lib.js';
 import { publicHire, hireKind, hireStatus } from './hire.js';
 import { rankTop, homeSet, statsOf, reviewOpen } from './reviews.js';
 import { sendTemplate, alertOwner, googleToken } from './mail.js';
@@ -32,6 +32,8 @@ async function hitFlag(req, env, s, b) {
 const hireReviewView = (h) => ({ open: reviewOpen(h), name: h.rv_name || h.name || '', rating: h.rv_rating || 0, text: h.rv_text || '', hidden: h.rv_status === 'hidden' });
 const needUser = (s) => { if (!s) fail('Please sign in first', 401); return s; };
 const needTc = (b) => { if (!b.tc) fail('Please accept the Terms & Conditions'); };
+/* Dec 26: age check for NEW accounts. false = not enforced yet (turned on together with the new sign-up form), true = every new account must confirm 18+ */
+const AGE_STRICT = false;
 
 
 /* Nov 1: video quality renditions. video_q = {"src": <the video value they were made from>, "h": <original height>, "r": {"720": "/u/...", ...}}.
@@ -188,15 +190,25 @@ export async function handlePublic(req, env, ctx, url, s) {
     await limitOrFail(env, 'otpip:' + ip(req), 12, 15 * 60e3);
     const u = await env.DB.prepare('SELECT name FROM users WHERE email = ?1').bind(email).first();
     if (purpose === 'reset' && !u) return J({ ok: true }); // don't reveal
+    if (purpose === 'login' && !u && (AGE_STRICT || b.dob)) { // new account: must be 18+ (the date of birth is checked, never stored)
+      const adult0 = adultFromDob(b.dob);
+      if (adult0 === null) return J({ ok: false, reason: 'need_dob', error: 'Please enter your date of birth to create an account.' }, 400);
+      if (!adult0) return J({ ok: false, reason: 'underage', error: 'You must be 18 or older to create an account on Jangid Cuts.' }, 403);
+    }
     await issueOtp(env, email, purpose, u?.name);
     return J({ ok: true });
   }
   if (p === '/api/auth/verify' && m === 'POST') {
     const b = await readJson(req); const email = clean(b.email, 200).toLowerCase();
     await limitOrFail(env, 'verify:' + ip(req), 20, 15 * 60e3);
+    const exists = await env.DB.prepare('SELECT id FROM users WHERE email = ?1').bind(email).first();
+    const adultNow = exists ? null : adultFromDob(b.dob);
+    if (!exists && (AGE_STRICT || b.dob) && adultNow !== true) return J({ ok: false, reason: adultNow === false ? 'underage' : 'need_dob', error: adultNow === false ? 'You must be 18 or older to create an account on Jangid Cuts.' : 'Please enter your date of birth to create an account.' }, adultNow === false ? 403 : 400);
     await checkOtp(env, email, 'login', b.code);
-    const u = await findOrCreateUser(env, email, b.name, { tc: !!b.tc });
+    const u = await findOrCreateUser(env, email, b.name, { tc: !!b.tc, adult: adultNow === true });
     if (u.disabled) fail('This account is disabled', 403);
+    if (b.tc) ctx.waitUntil(logConsent(env, req, { userId: u.id, email, purpose: u._new ? 'signup' : 'login', method: b.cm || 'tick' }));
+    if (u._new && adultNow === true) ctx.waitUntil(logConsent(env, req, { userId: u.id, email, purpose: 'age_18plus', method: 'dob_checked' }));
     const ck = await newSession(env, req, u.id, u.totp_on ? 0 : 1); // the email code itself is the 2nd step (unless an authenticator is set up)
     return J({ ok: true, isNew: !!u._new }, 200, { 'set-cookie': ck });
   }
@@ -281,6 +293,31 @@ export async function handlePublic(req, env, ctx, url, s) {
     ]);
     return J({ ok: true }, 200, { 'set-cookie': setCookie(SESSION_COOKIE, '', 0) });
   }
+  /* Dec 26: age confirmation for accounts that have none yet (older accounts, Google sign-ups). Under 18 = the account is removed. */
+  if (p === '/api/me/age' && m === 'POST') {
+    needUser(s); const b = await readJson(req, 2000);
+    await limitOrFail(env, 'age:' + s.user.id, 10, 3600e3);
+    const adult = adultFromDob(b.dob);
+    if (adult === null) fail('Please enter a valid date of birth');
+    if (!adult) {
+      if (s.isAdmin) fail('Please check the date of birth and try again');
+      const uid = s.user.id;
+      await env.DB.batch([
+        env.DB.prepare('DELETE FROM sessions WHERE user_id = ?1').bind(uid), env.DB.prepare('DELETE FROM cart WHERE user_id = ?1').bind(uid),
+        env.DB.prepare('DELETE FROM wishlist WHERE user_id = ?1').bind(uid), env.DB.prepare('DELETE FROM owned WHERE user_id = ?1').bind(uid),
+        env.DB.prepare("UPDATE orders SET email = 'deleted', user_id = NULL WHERE user_id = ?1").bind(uid),
+        env.DB.prepare("UPDATE reviews SET user_id = NULL WHERE user_id = ?1").bind(uid),
+        env.DB.prepare('DELETE FROM tickets WHERE user_id = ?1 OR email = ?2').bind(uid, s.user.email),
+        env.DB.prepare('DELETE FROM hire WHERE user_id = ?1 OR email = ?2').bind(uid, s.user.email),
+        env.DB.prepare('DELETE FROM otps WHERE email = ?1').bind(s.user.email),
+        env.DB.prepare('DELETE FROM users WHERE id = ?1').bind(uid)
+      ]);
+      return J({ ok: false, underage: true, error: 'You must be 18 or older to use an account on Jangid Cuts. Your account has been removed.' }, 403, { 'set-cookie': setCookie(SESSION_COOKIE, '', 0) });
+    }
+    await env.DB.prepare('UPDATE users SET adult_at = ?1 WHERE id = ?2').bind(now(), s.user.id).run();
+    ctx.waitUntil(logConsent(env, req, { userId: s.user.id, email: s.user.email, purpose: 'age_18plus', method: 'dob_checked' }));
+    return J({ ok: true });
+  }
   if (p === '/api/me/export' && m === 'GET') {
     needUser(s); return J(await meData(env, s), 200, { 'content-disposition': 'attachment; filename="jangidcuts-my-data.json"' });
   }
@@ -301,7 +338,9 @@ export async function handlePublic(req, env, ctx, url, s) {
   if (p === '/api/checkout/create' && m === 'POST') {
     needUser(s); const b = await readJson(req); needTc(b);
     await limitOrFail(env, 'order:' + s.user.id, 20, 3600e3);
-    return J({ ok: true, ...(await createOrder(env, req, s, b)) });
+    const co = await createOrder(env, req, s, b);
+    ctx.waitUntil(logConsent(env, req, { userId: s.user.id, email: s.user.email, purpose: 'checkout', method: b.cm || 'tick', ref: co.order && co.order.number }));
+    return J({ ok: true, ...co });
   }
   /* manual UPI (Oct 30): show the pay details again for an unpaid order, and take the buyer's UTR */
   if (p === '/api/checkout/upi' && m === 'POST') {
@@ -495,6 +534,7 @@ export async function handlePublic(req, env, ctx, url, s) {
     const number = await newRef(env, 'HIRE');
     const data = {}; for (const k of ['whatsapp', 'country', 'agency', 'agency_name', 'agency_address', 'categories', 'category_other', 'perday', 'format', 'plan', 'budget', 'deadline', 'raw_link', 'reference', 'project']) data[k] = Array.isArray(b[k]) ? b[k].map(x => clean(x, 80)).slice(0, 40) : clean(b[k], k === 'project' ? 6000 : 300);
     await env.DB.prepare('INSERT INTO hire (number, user_id, name, email, data, status, created, ip) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)').bind(number, s?.user.id || null, name, email, JSON.stringify(data), 'received', now(), ip(req)).run();
+    ctx.waitUntil(logConsent(env, req, { userId: s?.user.id || null, email, purpose: 'hire', method: b.cm || 'tick', ref: number }));
     try { await env.DB.prepare('UPDATE hire SET kind = ?1, events = ?2 WHERE number = ?3').bind(hireKind({ data: JSON.stringify(data) }), JSON.stringify([{ s: 'received', at: now() }]), number).run(); } catch { }
     ctx.waitUntil((async () => {
       await sendTemplate(env, 'hire_received', email, { name, number }, { ref: number });
@@ -547,6 +587,7 @@ export async function handlePublic(req, env, ctx, url, s) {
     const number = await newRef(env, 'TKT');
     const name = clean(b.name || s?.user.name || email.split('@')[0], 100);
     await env.DB.prepare('INSERT INTO tickets (number, user_id, email, name, topic, message, status, created, ip, events) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)').bind(number, s?.user.id || null, email, name, clean(b.topic, 80) || 'General', message, 'received', now(), ip(req), JSON.stringify([{ s: 'received', at: now() }])).run();
+    ctx.waitUntil(logConsent(env, req, { userId: s?.user.id || null, email, purpose: 'ticket', method: b.cm || 'tick', ref: number }));
     try { await env.DB.prepare('UPDATE tickets SET type = ?1 WHERE number = ?2').bind(ttype, number).run(); } catch { }
     ctx.waitUntil((async () => {
       await sendTemplate(env, ttype === 'question' ? 'ticket_question' : 'ticket_received', email, { name, number, message }, { account: 'support', ref: number });
