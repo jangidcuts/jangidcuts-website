@@ -1,4 +1,4 @@
-import { J, err, fail, now, rand, clean, readJson, getContent, getKey, setKey, encrypt, decrypt, totpOk, b32enc, dayStr, logEvent, isEmail, setCookie, newRef, refClosed, ownerEmails, findOrCreateUser } from './lib.js';
+import { J, err, fail, now, rand, clean, readJson, getContent, getKey, setKey, encrypt, decrypt, totpOk, b32enc, dayStr, logEvent, isEmail, setCookie, newRef, refClosed, ownerEmails, findOrCreateUser, logConsent } from './lib.js';
 import { setHireStatus, HIRE_LABELS, hireKind, hireStatus } from './hire.js';
 import { rankTop, homeSet, reviewOpen, reviewInvite } from './reviews.js';
 import { DEFAULTS } from './defaults.js';
@@ -610,6 +610,7 @@ export async function handleGoogle(req, env, url, s, deps) {
       if (!profile.email || !profile.email_verified) return redirect('/login?error=unverified');
       const u = await findOrCreateUser(env, profile.email, profile.name, { tc: tc === '1', google_sub: profile.sub, avatar: null });
       if (u.disabled) return redirect('/login?error=disabled');
+      if (tc === '1') await logConsent(env, req, { userId: u.id, email: profile.email, purpose: u._new ? 'signup' : 'login', method: 'google_continue' });
       if (!u.google_sub) await env.DB.prepare('UPDATE users SET google_sub = ?1 WHERE id = ?2').bind(profile.sub, u.id).run();
       const ck = await newSession(env, req, u.id, 0);
       const h = new Headers({ location: safeNext(next) }); h.append('set-cookie', ck); h.append('set-cookie', setCookie('jc_gs', '', 0));
