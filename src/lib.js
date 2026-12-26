@@ -178,14 +178,20 @@ export async function sessionOf(req, env) {
   return { th, mfa: !!r.mfa, user: r, isAdmin, need2fa, adminReady: isAdmin && !need2fa };
 }
 export function publicUser(u, isAdmin) {
-  return { id: u.id, email: u.email, name: u.name || '', avatar: u.avatar || '', hasPassword: !!u.pass_hash, google: !!u.google_sub, email_notif: !!u.email_notif, lang: u.lang || 'en', currency: u.currency || 'INR', isAdmin: !!isAdmin, totp_on: !!u.totp_on, created: u.created };
+  return { id: u.id, email: u.email, name: u.name || '', avatar: u.avatar || '', hasPassword: !!u.pass_hash, google: !!u.google_sub, email_notif: !!u.email_notif, lang: u.lang || 'en', currency: u.currency || 'INR', isAdmin: !!isAdmin, totp_on: !!u.totp_on, created: u.created, adult: !!u.adult_at };
 }
 export async function findOrCreateUser(env, email, name, extra = {}) {
   email = email.toLowerCase();
   let u = await env.DB.prepare('SELECT * FROM users WHERE email = ?1').bind(email).first();
   if (!u) {
-    await env.DB.prepare('INSERT INTO users (email, name, created, tc_at, google_sub, avatar) VALUES (?1, ?2, ?3, ?4, ?5, ?6)')
-      .bind(email, clean(name, 80) || email.split('@')[0], now(), extra.tc ? now() : null, extra.google_sub || null, extra.avatar || null).run();
+    const nm = clean(name, 80) || email.split('@')[0];
+    try { // adult_at = the moment the person confirmed they are 18+ (Dec 26: DPDP age check)
+      await env.DB.prepare('INSERT INTO users (email, name, created, tc_at, google_sub, avatar, adult_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)')
+        .bind(email, nm, now(), extra.tc ? now() : null, extra.google_sub || null, extra.avatar || null, extra.adult ? now() : null).run();
+    } catch {
+      await env.DB.prepare('INSERT INTO users (email, name, created, tc_at, google_sub, avatar) VALUES (?1, ?2, ?3, ?4, ?5, ?6)')
+        .bind(email, nm, now(), extra.tc ? now() : null, extra.google_sub || null, extra.avatar || null).run();
+    }
     u = await env.DB.prepare('SELECT * FROM users WHERE email = ?1').bind(email).first();
     u._new = true;
   }
@@ -195,4 +201,26 @@ export async function findOrCreateUser(env, email, name, extra = {}) {
 /* ---------- events / alerts ---------- */
 export async function logEvent(env, kind, msg) {
   try { await env.DB.prepare('INSERT INTO events (at, kind, msg) VALUES (?1, ?2, ?3)').bind(now(), kind, clean(msg, 1000)).run(); } catch { }
+}
+
+/* ---------- consent records + age check (Dec 26: DPDP) ---------- */
+// One row per consent: who (user / email), when, for what (purpose), how (method), which version of the Terms/Privacy text
+// (the time Admin last saved the pages), and which request number it belongs to. The IP is stored only as a short hash.
+export async function logConsent(env, req, { userId = null, email = '', purpose, method = 'tick', ref = '' }) {
+  try {
+    const v = await env.DB.prepare("SELECT updated FROM kv WHERE k = 'pages'").first();
+    const ipx = (await sha256('jc-ip|' + ip(req))).slice(0, 16);
+    await env.DB.prepare('INSERT INTO consents (at, user_id, email, purpose, method, doc_version, ref, ipx, ua) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)')
+      .bind(now(), userId, String(email || '').toLowerCase().slice(0, 200), clean(purpose, 40), clean(method, 40), 'pages@' + ((v && v.updated) || 'default'), clean(ref || '', 40), ipx, clean(req.headers.get('user-agent'), 200)).run();
+  } catch { }
+}
+// dob 'YYYY-MM-DD' -> true (18 or older) / false (under 18) / null (not a valid date). The date itself is never stored.
+export function adultFromDob(dob) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dob || '').trim()); if (!m) return null;
+  const y = +m[1], mo = +m[2], d = +m[3]; const dt = new Date(Date.UTC(y, mo - 1, d));
+  if (dt.getUTCFullYear() !== y || dt.getUTCMonth() !== mo - 1 || dt.getUTCDate() !== d) return null;
+  const t = new Date(now() + 5.5 * 3600e3); let age = t.getUTCFullYear() - y;
+  if (t.getUTCMonth() + 1 < mo || (t.getUTCMonth() + 1 === mo && t.getUTCDate() < d)) age--;
+  if (y < 1900 || age < 0 || age > 120) return null;
+  return age >= 18;
 }
