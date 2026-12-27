@@ -177,7 +177,7 @@ function applyHelp(c){var page=$('.help-page');if(!page)return;var view=helpView
    if(ms.value.trim().length<5){fieldErr(ms,ty==='question'?'Please write your question':'Please describe the problem');return}
    if(!tc.checked){toast('Please accept the Terms & Conditions');return}
    var b=f.querySelector('button[type=submit]');b.disabled=true;var rt2=REFT[$('#isTopic').value],rv=$('#isOrd')&&$('#isOrd').value.trim(),ord=(rt2&&rv)?rt2[1].replace(/ \(.*\)$/,'')+': '+(rt2[0]==='EMAIL'?rv:normRef(rt2[0],rv))+'\n\n':'';
-   api('/api/tickets',{type:ty,email:em.value.trim(),topic:$('#isTopic').value,message:ord+ms.value,tc:true,website:''}).then(function(r){b.disabled=false;
+   api('/api/tickets',{type:ty,email:em.value.trim(),topic:$('#isTopic').value,message:ord+ms.value,tc:true,cm:window.JC_CM||'tick',website:''}).then(function(r){b.disabled=false;
     if(!r.ok){toast(r.error||'Could not send');return}
     var dn=$('#isDone');f.hidden=true;dn.hidden=false;var head=$('#issue h3'),note=$('#issue .is-note');if(head)head.hidden=true;if(note)note.hidden=true;
     dn.innerHTML=JCL.thanks({kind:ty,number:r.number,email:em.value.trim(),extra:'<button class="btn btn-ghost" type="button" id="isAgain">'+(ty==='question'?'Ask another question':'Report another problem')+'</button>'});
@@ -254,7 +254,7 @@ JCL.submitHire=function(f){var q=function(s){var el=$(s,f);return el?el.value:''
  var agency=$('[data-single=agency] .chip[aria-pressed=true]',f);
  var body={name:q('#hName'),email:q('#hEmail'),whatsapp:q('#hWa'),country:q('#hCountry'),agency:agency&&agency.dataset.v==='yes'?'Yes':'No',agency_name:q('#hAg'),agency_address:q('#hAgAddr'),
   categories:$$('#catList .chip[aria-pressed=true]',f).map(function(b){return b.textContent}),category_other:q('#catOther'),perday:single('perday'),format:single('format'),plan:single('plan'),
-  budget:q('#hBudget'),deadline:q('#hDate'),raw_link:q('#hRaw'),reference:q('#hRef'),project:q('#hDesc'),tc:!!($('#hTc',f)||{}).checked,website:''};
+  budget:q('#hBudget'),deadline:q('#hDate'),raw_link:q('#hRaw'),reference:q('#hRef'),project:q('#hDesc'),tc:!!($('#hTc',f)||{}).checked,cm:window.JC_CM||'tick',website:''};
  return api('/api/hire',body)};
 
 
@@ -297,10 +297,62 @@ function fieldErr(inp,msg){if(!inp)return;var box=inp.closest('.field')||inp;var
  if(!inp._errClr){inp._errClr=1;inp.addEventListener('input',function(){inp.classList.remove('is-err');inp.removeAttribute('aria-invalid');var q=box.parentNode.querySelector('.fld-err[data-for="'+inp.id+'"]');q&&q.remove()})}
  try{inp.focus({preventScroll:true})}catch(e){}}
 function codeMsg(e){e=String(e||'');return /expired/i.test(e)?'This code has expired. Tap “Resend code” for a new one.':/too many/i.test(e)?'Too many wrong codes. Tap “Resend code” for a new one.':/wrong code/i.test(e)?'Wrong code. Check your email and try again.':e}
-function buildLogin(s){var m=$('#loginModal');if(!m)return;var body=$('.modal-body',m);var email='',name='',stage='signin',from='signin',usePw=false,cd=0,timer=null,codeNote='';
+/* ---------- Dec 27: Terms popup (scroll to the end, then "I agree") + 18+ age checks ---------- */
+(function(){
+var css='.tc-pop{position:fixed;inset:0;z-index:2147483500;display:flex;align-items:center;justify-content:center;padding:14px;background:rgba(0,0,0,.72)}'+
+'.tc-card{width:100%;max-width:560px;max-height:min(90vh,760px);height:100%;display:flex;flex-direction:column;border-radius:20px;background:#0b1311;color:#eafff9;border:1px solid rgba(43,245,192,.25);box-shadow:0 20px 60px rgba(0,0,0,.6)}'+
+'[data-theme="light"] .tc-card{background:#fff;color:#0a1f1a;border-color:rgba(0,0,0,.15)}'+
+'.tc-head{display:flex;align-items:center;justify-content:space-between;padding:14px 18px;border-bottom:1px solid rgba(127,127,127,.25)}'+
+'.tc-x{background:none;border:0;color:inherit;font-size:26px;line-height:1;cursor:pointer;padding:0 4px}'+
+'.tc-body{flex:1;overflow:auto;padding:6px 18px 18px;-webkit-overflow-scrolling:touch;font-size:15px;line-height:1.55}'+
+'.tc-body h2{font-size:22px;margin:22px 0 6px}'+
+'.tc-foot{padding:12px 18px calc(12px + env(safe-area-inset-bottom));border-top:1px solid rgba(127,127,127,.25);display:flex;flex-direction:column;gap:8px}'+
+'.tc-hint{margin:0;font-size:13px;opacity:.75;text-align:center}'+
+'.dob-row{display:flex;gap:8px}.dob-row .input{min-width:0;text-align:center;flex:1 1 0}.dob-row .input.yy{flex:1.6 1 0}'+
+'.age-note{font-size:13px;opacity:.8;margin:6px 0 0}';
+var stl=D.createElement('style');stl.textContent=css;D.head.appendChild(stl);
+function tcHtml(){var c=(JCL.c&&JCL.c.pages)||{},t=c.terms||{},p=c.privacy||{};
+ var h='<h2>'+esc(t.title||'Terms & Conditions')+'</h2>';
+ (t.sections||[]).forEach(function(s){h+='<h3 class="h-md grad-text" style="margin:18px 0 6px">'+esc(s.title)+'</h3>'+md(s.body)});
+ return h+'<h2>'+esc(p.title||'Privacy Policy')+'</h2>'+md(p.body)}
+function tcOpen(cb){if(D.getElementById('tcPop'))return;
+ var o=D.createElement('div');o.id='tcPop';o.className='tc-pop';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-label','Terms and Privacy Policy');
+ o.innerHTML='<div class="tc-card"><div class="tc-head"><b>Terms &amp; Privacy Policy</b><button type="button" class="tc-x" aria-label="Close">&times;</button></div><div class="tc-body" id="tcBody">'+tcHtml()+'</div><div class="tc-foot"><p class="tc-hint" id="tcHint">Scroll down to the end to continue</p><button type="button" class="btn btn-primary" id="tcAgree" disabled>I agree</button></div></div>';
+ D.body.appendChild(o);
+ var bd=$('#tcBody',o),bt=$('#tcAgree',o),hn=$('#tcHint',o);
+ function chk(){if(bd.scrollTop+bd.clientHeight>=bd.scrollHeight-24){bt.disabled=false;hn.textContent='You can now tap “I agree”'}}
+ bd.addEventListener('scroll',chk,{passive:true});setTimeout(chk,200);
+ function kd(e){if(e.key==='Escape')close()}
+ function close(){o.remove();D.removeEventListener('keydown',kd)}
+ D.addEventListener('keydown',kd);
+ $('.tc-x',o).onclick=close;
+ bt.onclick=function(){if(cb){cb.checked=true;cb.dispatchEvent(new Event('change',{bubbles:true}));window.JC_CM='scroll_agree'}close()}}
+/* every Terms tick (and the Terms link next to it) opens the popup instead of ticking directly */
+D.addEventListener('click',function(e){var t=e.target;if(!t||!t.closest)return;
+ var a=t.closest('label.check a.tc-link');
+ if(a&&/\/(terms|privacy)/.test(a.getAttribute('href')||'')){var lb=a.closest('label'),cb=lb&&lb.querySelector('input[type=checkbox]');e.preventDefault();e.stopPropagation();tcOpen(cb&&!cb.checked?cb:null);return}
+ if(t.tagName==='INPUT'&&t.type==='checkbox'&&t.checked){var l2=t.closest('label.check');if(l2&&l2.querySelector('a.tc-link[href*="/terms"]')){e.preventDefault();tcOpen(t)}}},true);
+function ageOf(dd,mm,yy){dd=+dd;mm=+mm;yy=+yy;if(!(dd>=1&&dd<=31&&mm>=1&&mm<=12&&yy>=1900))return null;var dt=new Date(yy,mm-1,dd);if(dt.getFullYear()!==yy||dt.getMonth()!==mm-1||dt.getDate()!==dd)return null;
+ var n=new Date(),a=n.getFullYear()-yy;if(n.getMonth()<mm-1||(n.getMonth()===mm-1&&n.getDate()<dd))a--;return a<0||a>120?null:a}
+function dobIso(dd,mm,yy){return String(+yy).padStart(4,'0')+'-'+String(+mm).padStart(2,'0')+'-'+String(+dd).padStart(2,'0')}
+function ageGate(){if(D.getElementById('ageGate'))return;
+ var o=D.createElement('div');o.id='ageGate';o.className='tc-pop';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-label','Age check');
+ o.innerHTML='<div class="tc-card" style="height:auto;max-width:440px"><div class="tc-head"><b>One quick check</b></div><div class="tc-body" style="flex:none;overflow:visible"><p style="margin:12px 0">You must be 18 or older to use an account on Jangid Cuts. Please enter your date of birth.</p><div class="dob-row"><input class="input" id="agDd" inputmode="numeric" maxlength="2" placeholder="DD" aria-label="Day"><input class="input" id="agMm" inputmode="numeric" maxlength="2" placeholder="MM" aria-label="Month"><input class="input yy" id="agYy" inputmode="numeric" maxlength="4" placeholder="YYYY" aria-label="Year"></div><p class="age-note">We only check your age. Your date of birth is not saved.</p><p id="agErr" role="alert" style="color:#ff6b6b;margin:8px 0 0;min-height:1.2em"></p></div><div class="tc-foot"><button type="button" class="btn btn-primary" id="agGo">Confirm</button><button type="button" class="tc-link" id="agOut" style="align-self:center">Sign out</button></div></div>';
+ D.body.appendChild(o);
+ $('#agGo',o).onclick=function(){var d=$('#agDd',o).value,m=$('#agMm',o).value,y=$('#agYy',o).value,er=$('#agErr',o);
+  if(ageOf(d,m,y)===null){er.textContent='Please enter a valid date of birth (day, month, year).';return}
+  var b=this;b.disabled=true;er.textContent='';
+  api('/api/me/age',{dob:dobIso(d,m,y)}).then(function(r){b.disabled=false;
+   if(r.ok===false){if(r.underage){er.textContent=r.error;b.disabled=true;setTimeout(function(){location.reload()},3500);return}er.textContent=r.error||'Something went wrong. Please try again.';return}
+   if(JCL.user)JCL.user.adult=true;o.remove();toast('Thank you ✓')})};
+ $('#agOut',o).onclick=function(){try{sessionStorage.removeItem('jc-welcomed')}catch(e){}api('/api/auth/logout',{}).then(function(){location.reload()})}}
+JCL.tcOpen=tcOpen;JCL.ageOf=ageOf;JCL.dobIso=dobIso;JCL.ageGate=ageGate;
+})();
+function buildLogin(s){var m=$('#loginModal');if(!m)return;var body=$('.modal-body',m);var email='',name='',stage='signin',from='signin',usePw=false,cd=0,timer=null,codeNote='',dob='',bd='',bm='',by='';
  var head=$('.modal-head .eyebrow',m);
  function tabs(){return '<div class="lg-tabs" role="tablist"><button type="button" role="tab" data-tab="signin" aria-selected="'+(stage==='signin')+'">Sign in</button><button type="button" role="tab" data-tab="signup" aria-selected="'+(stage==='signup')+'">Sign up</button></div>'}
  function gbtn(t){return s.cfg.google?'<div class="or">OR</div><button class="g-btn" type="button" id="gBtn">'+ICON('g')+' '+t+'</button><p class="lg-note">By continuing with Google you agree to our <a class="tc-link" href="/terms" target="_blank">Terms</a> and <a class="tc-link" href="/privacy" target="_blank">Privacy Policy</a>.</p>':''}
+ function dobField(){return '<div class="field"><label for="suDd">Date of birth <span class="opt">(you must be 18 or older)</span></label><div class="dob-row"><input class="input" id="suDd" inputmode="numeric" maxlength="2" placeholder="DD" autocomplete="bday-day" value="'+esc(bd)+'"><input class="input" id="suMm" inputmode="numeric" maxlength="2" placeholder="MM" autocomplete="bday-month" value="'+esc(bm)+'"><input class="input yy" id="suYy" inputmode="numeric" maxlength="4" placeholder="YYYY" autocomplete="bday-year" value="'+esc(by)+'"></div><p class="age-note">Only used to check your age. We do not save your date of birth.</p></div>'}
  function tc(){return '<label class="check lg-tc"><input type="checkbox" id="lgTc"> <span>I agree to the <a class="tc-link" href="/terms" target="_blank">Terms &amp; Conditions</a> and <a class="tc-link" href="/privacy" target="_blank">Privacy Policy</a></span></label>'}
  function draw(){var still=body.dataset.stage===stage&&m.classList.contains('on');body.dataset.stage=stage;authify(m,stage==='signup'||stage==='newname'?'Sign up':stage==='code'?'Check your email':stage==='reset'?'Reset password':'Sign in',still);var h='';
   if(stage==='signin'){h+=authTop('Welcome back')+'<div data-rv>'+tabs()+'</div><div class="lg-rest" data-rv><p class="lg-sub">Sign in to buy packs, download your purchases and track your tickets.</p>'+
@@ -309,7 +361,7 @@ function buildLogin(s){var m=$('#loginModal');if(!m)return;var body=$('.modal-bo
    '<button class="btn btn-primary lg-go" type="submit" id="lgGo">'+(usePw?'Sign in':'Email me a sign-in code')+'</button></form><p class="lg-links"><button class="tc-link" type="button" id="usePw">'+(usePw?'Email me a code instead':'Use password instead')+'</button> · <button class="tc-link" type="button" id="forgot">Forgot password?</button></p>'+gbtn('Continue with Google')+
    '<p class="lg-alt">New here? <button class="tc-link" type="button" data-tab="signup">Create a free account</button></p></div>'}
   else if(stage==='signup'){h+=authTop('Welcome to Jangid Cuts')+'<div data-rv>'+tabs()+'</div><div class="lg-rest" data-rv><p class="lg-sub">Free account. Lifetime access to everything you buy, on your email.</p>'+
-   '<form id="suForm" novalidate><div class="field"><label for="suName">Your name</label><input class="input" id="suName" autocomplete="name" required value="'+esc(name)+'"></div><div class="field"><label for="suEmail">Email</label><input class="input" id="suEmail" type="email" placeholder="you@example.com" autocomplete="email" required value="'+esc(email)+'"></div>'+tc()+
+   '<form id="suForm" novalidate><div class="field"><label for="suName">Your name</label><input class="input" id="suName" autocomplete="name" required value="'+esc(name)+'"></div><div class="field"><label for="suEmail">Email</label><input class="input" id="suEmail" type="email" placeholder="you@example.com" autocomplete="email" required value="'+esc(email)+'"></div>'+dobField()+tc()+
    '<button class="btn btn-primary lg-go" type="submit" id="suGo">Create account</button></form><p class="lg-note">We email you a 6-digit code to confirm it’s you. No password needed.</p>'+gbtn('Sign up with Google')+
    '<p class="lg-alt">Already have an account? <button class="tc-link" type="button" data-tab="signin">Sign in</button></p></div>'}
   else if(stage==='code'||stage==='reset'){h+='<div class="lg-brand grad-text shine" id="loginTitle" data-rv>JANGID CUTS</div><div class="lg-mail" data-rv>'+ICON('mail')+'</div><div class="lg-rest" data-rv>'+(codeNote&&stage==='code'?'<p class="lg-notice" role="status">'+esc(codeNote)+'</p>':'')+'<p class="lg-sub" style="margin-top:6px">We sent a 6-digit code to<br><b>'+esc(email)+'</b></p><form id="codeForm" novalidate><input class="input lg-code" id="lgCode" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="••••••" required aria-label="6-digit code">'+
@@ -318,16 +370,16 @@ function buildLogin(s){var m=$('#loginModal');if(!m)return;var body=$('.modal-bo
   else if(stage==='newname'){h+=authTop('Welcome to Jangid Cuts')+'<div class="lg-rest" data-rv><p class="lg-done">'+ICON('check')+' Account created</p><p class="lg-sub">What should we call you?</p><form id="nmForm" novalidate><div class="field"><label for="nmName">Your name</label><input class="input" id="nmName" autocomplete="name" maxlength="80" value=""></div><button class="btn btn-primary lg-go" type="submit" id="nmGo">Continue</button></form><p class="lg-links"><button class="tc-link" type="button" id="nmSkip">Skip for now</button></p></div>'}
   body.innerHTML=h;bind()}
  function startCd(){cd=30;clearInterval(timer);timer=setInterval(function(){cd--;var r=$('#resend',body);if(r){r.disabled=cd>0;r.textContent=cd>0?'Resend code in '+cd+'s':'Resend code'}if(cd<=0)clearInterval(timer)},1000)}
- function sendCode(purpose,goStage,btn,note){btn&&(btn.disabled=true);return api('/api/auth/otp',{email:email,purpose:purpose,tc:true,name:name}).then(function(r){btn&&(btn.disabled=false);if(r.ok===false){toast(r.error);authFail();return}var same=stage===goStage;codeNote=note||(same?codeNote:'');stage=goStage;startCd();draw();if(!note)toast('Code sent. Check your email.');setTimeout(function(){var c=$('#lgCode',body);c&&c.focus()},100)})}
+ function sendCode(purpose,goStage,btn,note){btn&&(btn.disabled=true);return api('/api/auth/otp',{email:email,purpose:purpose,tc:true,cm:window.JC_CM||'tick',name:name,dob:dob}).then(function(r){btn&&(btn.disabled=false);if(r.ok===false){if(r.reason==='need_dob'){stage='signup';from='signup';draw();toast(r.error);authFail();return}if(r.reason==='underage'){if(stage!=='signup'){stage='signup';from='signup';draw()}var yi=$('#suYy',body);if(yi)fieldErr(yi,r.error);else toast(r.error);authFail();return}toast(r.error);authFail();return}var same=stage===goStage;codeNote=note||(same?codeNote:'');stage=goStage;startCd();draw();if(!note)toast('Code sent. Check your email.');setTimeout(function(){var c=$('#lgCode',body);c&&c.focus()},100)})}
  function bind(){$$('[data-tab]',body).forEach(function(b){b.onclick=function(){stage=b.dataset.tab;draw()}});
   var gb=$('#gBtn',body);if(gb)gb.onclick=function(){location.href='/auth/google/start?tc=1&next='+encodeURIComponent(location.pathname+location.search)};
   var up=$('#usePw',body);if(up)up.onclick=function(){email=$('#lgEmail',body).value.trim();usePw=!usePw;draw()};
   var fg=$('#forgot',body);if(fg)fg.onclick=function(){email=$('#lgEmail',body).value.trim();if(!email){fieldErr($('#lgEmail',body),'Enter your email first');authFail();return}from='signin';sendCode('reset','reset')};
   var lf=$('#lgForm',body);if(lf)lf.onsubmit=function(e){e.preventDefault();email=$('#lgEmail',body).value.trim();if(!/^\S+@\S+\.\S+$/.test(email)){fieldErr($('#lgEmail',body),'Please enter a valid email');authFail();return}if(!$('#lgTc',body).checked){toast('Please tick the Terms & Conditions box');return}
-   if(usePw){var gob=$('#lgGo',body);gob&&(gob.disabled=true);api('/api/auth/login',{email:email,password:$('#lgPw',body).value}).then(function(r){gob&&(gob.disabled=false);if(r.ok===false){if(r.reason==='no_account'||r.reason==='no_password'){usePw=false;from='signin';sendCode('login','code',gob,r.reason==='no_account'?'No account with this email yet — we’ve sent a code to create one':'This account has no password yet — we’ve emailed you a sign-in code');return}if(/wrong email or password/i.test(r.error||'')){fieldErr($('#lgPw',body),'Wrong email or password')}else toast(r.error);authFail();return}toast('Signed in ✓');authDone()});return}from='signin';sendCode('login','code',$('#lgGo',body))};
-  var sf=$('#suForm',body);if(sf)sf.onsubmit=function(e){e.preventDefault();name=$('#suName',body).value.trim();email=$('#suEmail',body).value.trim();if(!name){fieldErr($('#suName',body),'Please enter your name');authFail();return}if(!/^\S+@\S+\.\S+$/.test(email)){fieldErr($('#suEmail',body),'Please enter a valid email');authFail();return}if(!$('#lgTc',body).checked){toast('Please tick the Terms & Conditions box');return}from='signup';sendCode('login','code',$('#suGo',body))};
+   if(usePw){var gob=$('#lgGo',body);gob&&(gob.disabled=true);api('/api/auth/login',{email:email,password:$('#lgPw',body).value,tc:true,cm:window.JC_CM||'tick'}).then(function(r){gob&&(gob.disabled=false);if(r.ok===false){if(r.reason==='no_account'||r.reason==='no_password'){usePw=false;from='signin';sendCode('login','code',gob,r.reason==='no_account'?'No account with this email yet — we’ve sent a code to create one':'This account has no password yet — we’ve emailed you a sign-in code');return}if(/wrong email or password/i.test(r.error||'')){fieldErr($('#lgPw',body),'Wrong email or password')}else toast(r.error);authFail();return}toast('Signed in ✓');authDone()});return}from='signin';sendCode('login','code',$('#lgGo',body))};
+  var sf=$('#suForm',body);if(sf)sf.onsubmit=function(e){e.preventDefault();name=$('#suName',body).value.trim();email=$('#suEmail',body).value.trim();if(!name){fieldErr($('#suName',body),'Please enter your name');authFail();return}if(!/^\S+@\S+\.\S+$/.test(email)){fieldErr($('#suEmail',body),'Please enter a valid email');authFail();return}bd=$('#suDd',body).value.trim();bm=$('#suMm',body).value.trim();by=$('#suYy',body).value.trim();var ag=JCL.ageOf(bd,bm,by);if(ag===null){fieldErr($('#suYy',body),'Please enter your date of birth (day, month, year)');authFail();return}if(ag<18){fieldErr($('#suYy',body),'You must be 18 or older to create an account on Jangid Cuts.');authFail();return}dob=JCL.dobIso(bd,bm,by);if(!$('#lgTc',body).checked){toast('Please tick the Terms & Conditions box');return}from='signup';sendCode('login','code',$('#suGo',body))};
   var cf=$('#codeForm',body);if(cf)cf.onsubmit=function(e){e.preventDefault();if(cf.dataset.busy==='1')return;var code=$('#lgCode',body).value.replace(/\D/g,'');if(code.length!==6){fieldErr($('#lgCode',body),'Enter the 6-digit code');authFail();return}
-   cf.dataset.busy='1';var verifyStage=stage;if(stage==='code')api('/api/auth/verify',{email:email,code:code,name:name,tc:true}).then(function(r){if(r.ok===false){cf.dataset.busy='0';if(stage!==verifyStage)return;fieldErr($('#lgCode',body),codeMsg(r.error));authFail();return}if(stage!==verifyStage)return;if(r.isNew&&!name){toast('Account created ✓');stage='newname';codeNote='';draw();setTimeout(function(){var n=$('#nmName',body);n&&n.focus()},120);return}toast(r.isNew?'Account created ✓':'Signed in ✓');authDone()});
+   cf.dataset.busy='1';var verifyStage=stage;if(stage==='code')api('/api/auth/verify',{email:email,code:code,name:name,tc:true,cm:window.JC_CM||'tick',dob:dob}).then(function(r){if(r.ok===false){cf.dataset.busy='0';if(stage!==verifyStage)return;fieldErr($('#lgCode',body),codeMsg(r.error));authFail();return}if(stage!==verifyStage)return;if(r.isNew&&!name){toast('Account created ✓');stage='newname';codeNote='';draw();setTimeout(function(){var n=$('#nmName',body);n&&n.focus()},120);return}toast(r.isNew?'Account created ✓':'Signed in ✓');authDone()});
    else api('/api/auth/reset',{email:email,code:code,password:$('#np1',body).value,confirm:$('#np2',body).value}).then(function(r){if(r.ok===false){cf.dataset.busy='0';if(stage!==verifyStage)return;var er=r.error||'';if(/code/i.test(er))fieldErr($('#lgCode',body),codeMsg(er));else if(/match/i.test(er))fieldErr($('#np2',body),er);else fieldErr($('#np1',body),er);authFail();return}if(stage!==verifyStage)return;toast('Password changed ✓');authDone()})};
   var lc=$('#lgCode',body);if(lc)lc.addEventListener('input',function(){lc.value=lc.value.replace(/\D/g,'').slice(0,6);if(lc.value.length===6&&stage==='code')cf.requestSubmit&&cf.requestSubmit()});
   var rs=$('#resend',body);if(rs)rs.onclick=function(){sendCode(stage==='reset'?'reset':'login',stage)};
@@ -356,7 +408,7 @@ var dataReady=function(){if(window.JC_DATA_READY)return;window.JC_DATA_READY=1;t
  var pre=window.JC_PRE;window.JC_PRE=null;
  Promise.all(pre&&pre.length===2?pre:[api('/api/site'),api('/api/me')]).then(function(r){dataReady();var s=r[0],me=r[1];
  if(!s||!s.content){endEntry();var sc=D.createElement('script');sc.src='data.js';sc.onload=function(){try{window.JC_RUN()}catch(e){console.error(e)}pageReady()};sc.onerror=pageReady;D.body.appendChild(sc);return}
- JCL.site=s;JCL.c=s.content;JCL.user=me&&me.user;JCL.me=me&&me.user?me:null;window.JC=buildJC(s);
+ JCL.site=s;JCL.c=s.content;JCL.user=me&&me.user;JCL.me=me&&me.user?me:null;window.JC=buildJC(s);if(JCL.user&&JCL.user.adult===false)setTimeout(function(){JCL.ageGate&&JCL.ageGate()},600);
  try{applyHome(s.content,s);applyFooter(s.content);suggestBox(s.content);applyHelp(s.content);applySoon(s.content,s);applyHireForm(s.content);buildLogin(s)}catch(e){console.error(e)}
  try{window.JC_RUN();avatar();syncSettings()}catch(e){console.error(e)}
  try{window.JC_AFTER&&window.JC_AFTER(s,me)}catch(e){console.error(e)}
