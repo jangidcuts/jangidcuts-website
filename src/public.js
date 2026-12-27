@@ -221,6 +221,7 @@ export async function handlePublic(req, env, ctx, url, s) {
     if (u && !u.disabled && !u.pass_hash) return J({ ok: false, reason: 'no_password', error: 'This account has no password yet' }, 409);
     if (!u || !u.pass_hash || u.disabled || (await hashPw(env, String(b.password || ''), u.salt)) !== u.pass_hash) fail('Wrong email or password', 401);
     const ck = await newSession(env, req, u.id, 0);
+    if (b.tc) ctx.waitUntil(logConsent(env, req, { userId: u.id, email, purpose: 'login', method: b.cm || 'tick' }));
     return J({ ok: true }, 200, { 'set-cookie': ck });
   }
   if (p === '/api/auth/reset' && m === 'POST') {
