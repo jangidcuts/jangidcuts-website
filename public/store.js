@@ -210,7 +210,7 @@ function viewCart(){var ids=cartIds().filter(function(id){return prod(id)});
   var nb=(C.store.bundles||[]).filter(function(b){return +b.min_items>r.items.filter(function(i){return i.price>0}).length}).sort(function(a,b){return a.min_items-b.min_items})[0];if(nb)$('#qt').innerHTML+='<p class="pm-note">Add '+(nb.min_items-r.items.filter(function(i){return i.price>0}).length)+' more paid item(s) to get '+nb.pct+'% off.</p>'})}
  q();$('#cpGo').onclick=function(){coupon=$('#cpIn').value.trim().toUpperCase();q()};
  $('#payBtn').onclick=function(){if(!U)return needLogin('Sign in to complete your purchase');if(!$('#cTc').checked){toast('Please tick the Terms & Conditions box');return}var b=this;b.disabled=true;
-  api('/api/checkout/create',{items:ids,coupon:coupon,tc:true}).then(function(r){b.disabled=false;if(r.ok===false){toast(r.error);return}
+  api('/api/checkout/create',{items:ids,coupon:coupon,tc:true,cm:window.JC_CM||'tick'}).then(function(r){b.disabled=false;if(r.ok===false){toast(r.error);return}
    if(r.paid){done(r.order.number);return}
    if(r.upi){payUpi(r);return}
    if(r.razorpay){payRzp(r);return}
