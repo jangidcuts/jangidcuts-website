@@ -264,7 +264,7 @@ function ads(c){var a=c.ads||{};if(!a.enabled||!a.publisher_id)return;var slots=
  s.onload=function(){$$('ins.adsbygoogle').forEach(function(){try{(window.adsbygoogle=window.adsbygoogle||[]).push({})}catch(e){}})};D.head.appendChild(s)}
 function ungate(){try{window.JC_UNGATE&&JC_UNGATE()}catch(e){}}
 function endEntry(){ungate();try{sessionStorage.setItem('jc-welcomed','1')}catch(e){}try{window.JC_ENDENTRY&&JC_ENDENTRY()}catch(e){}}
-function welcome(c){var w=c.welcome||{};if(!w.show||JCL.user){endEntry();return}try{if(sessionStorage.getItem('jc-welcomed')&&!window.JC_GATED){endEntry();return}}catch(e){endEntry();return}
+function welcome(c){if(/^\/(terms|privacy|licence|shipping)\b/.test(location.pathname)){ungate();return}var w=c.welcome||{};if(!w.show||JCL.user){endEntry();return}try{if(sessionStorage.getItem('jc-welcomed')&&!window.JC_GATED){endEntry();return}}catch(e){endEntry();return}
  var ldr=D.getElementById('loader'),wait=ldr&&!ldr.classList.contains('done')?650:0;
  setTimeout(function(){var m=$('#loginModal');if(!m)return;var b=$('.modal-body',m);b.dataset.stage='welcome';authify(m,'Jangid Cuts');
   b.innerHTML=authTop(noEmoji(w.title).replace(/!+$/,'')||'Welcome')+'<p class="lg-sub" data-rv>'+esc(w.sub)+'</p><div class="lg-rest" data-rv style="display:grid;gap:10px"><button class="btn btn-primary" id="wIn">'+esc(w.signin)+'</button><button class="btn btn-ghost" id="wSkip">'+esc(w.skip)+'</button></div>';
@@ -308,6 +308,7 @@ var css='.tc-pop{position:fixed;inset:0;z-index:2147483500;display:flex;align-it
 '.tc-body h2{font-size:22px;margin:22px 0 6px}'+
 '.tc-foot{padding:12px 18px calc(12px + env(safe-area-inset-bottom));border-top:1px solid rgba(127,127,127,.25);display:flex;flex-direction:column;gap:8px}'+
 '.tc-hint{margin:0;font-size:13px;opacity:.75;text-align:center}'+
+'.tc-foot .btn[disabled]{opacity:.35!important;filter:grayscale(.6);cursor:not-allowed;pointer-events:none;box-shadow:none!important}'+
 '.dob-row{display:flex;gap:8px}.dob-row .input{min-width:0;text-align:center;flex:1 1 0}.dob-row .input.yy{flex:1.6 1 0}'+
 '.age-note{font-size:13px;opacity:.8;margin:6px 0 0}';
 var stl=D.createElement('style');stl.textContent=css;D.head.appendChild(stl);
@@ -315,38 +316,44 @@ function tcHtml(){var c=(JCL.c&&JCL.c.pages)||{},t=c.terms||{},p=c.privacy||{};
  var h='<h2>'+esc(t.title||'Terms & Conditions')+'</h2>';
  (t.sections||[]).forEach(function(s){h+='<h3 class="h-md grad-text" style="margin:18px 0 6px">'+esc(s.title)+'</h3>'+md(s.body)});
  return h+'<h2>'+esc(p.title||'Privacy Policy')+'</h2>'+md(p.body)}
-function tcOpen(cb){if(D.getElementById('tcPop'))return;
+/* cb = the tick to set after "I agree"; no cb = reading only (a Close button, nothing to agree to) */
+function tcOpen(cb){if(D.getElementById('tcPop'))return;var ro=!cb;
  var o=D.createElement('div');o.id='tcPop';o.className='tc-pop';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-label','Terms and Privacy Policy');
- o.innerHTML='<div class="tc-card"><div class="tc-head"><b>Terms &amp; Privacy Policy</b><button type="button" class="tc-x" aria-label="Close">&times;</button></div><div class="tc-body" id="tcBody">'+tcHtml()+'</div><div class="tc-foot"><p class="tc-hint" id="tcHint">Scroll down to the end to continue</p><button type="button" class="btn btn-primary" id="tcAgree" disabled>I agree</button></div></div>';
+ o.innerHTML='<div class="tc-card"><div class="tc-head"><b>Terms &amp; Privacy Policy</b><button type="button" class="tc-x" aria-label="Close">&times;</button></div><div class="tc-body" id="tcBody">'+tcHtml()+'</div><div class="tc-foot">'+(ro?'':'<p class="tc-hint" id="tcHint">Scroll down to end to continue</p>')+'<button type="button" class="btn btn-primary" id="tcAgree"'+(ro?'':' disabled')+'>'+(ro?'Close':'I agree')+'</button></div></div>';
  D.body.appendChild(o);
  var bd=$('#tcBody',o),bt=$('#tcAgree',o),hn=$('#tcHint',o);
- function chk(){if(bd.scrollTop+bd.clientHeight>=bd.scrollHeight-24){bt.disabled=false;hn.textContent='You can now tap “I agree”'}}
- bd.addEventListener('scroll',chk,{passive:true});setTimeout(chk,200);
+ function chk(){if(!ro&&bd.scrollTop+bd.clientHeight>=bd.scrollHeight-24){bt.disabled=false;if(hn)hn.style.display='none'}}
+ bd.addEventListener('scroll',chk,{passive:true});setTimeout(chk,250);
  function kd(e){if(e.key==='Escape')close()}
  function close(){o.remove();D.removeEventListener('keydown',kd)}
  D.addEventListener('keydown',kd);
  $('.tc-x',o).onclick=close;
- bt.onclick=function(){if(cb){cb.checked=true;cb.dispatchEvent(new Event('change',{bubbles:true}));window.JC_CM='scroll_agree'}close()}}
-/* every Terms tick (and the Terms link next to it) opens the popup instead of ticking directly */
+ bt.onclick=function(){if(bt.disabled)return;if(!ro){cb.checked=true;cb.dispatchEvent(new Event('change',{bubbles:true}));window.JC_CM='scroll_agree'}close()}}
+/* every Terms tick (and the Terms / Privacy link next to it) opens the popup instead of ticking directly */
 D.addEventListener('click',function(e){var t=e.target;if(!t||!t.closest)return;
- var a=t.closest('label.check a.tc-link');
+ var a=t.closest('label.check a.tc-link, .lg-note a.tc-link');
  if(a&&/\/(terms|privacy)/.test(a.getAttribute('href')||'')){var lb=a.closest('label'),cb=lb&&lb.querySelector('input[type=checkbox]');e.preventDefault();e.stopPropagation();tcOpen(cb&&!cb.checked?cb:null);return}
  if(t.tagName==='INPUT'&&t.type==='checkbox'&&t.checked){var l2=t.closest('label.check');if(l2&&l2.querySelector('a.tc-link[href*="/terms"]')){e.preventDefault();tcOpen(t)}}},true);
+/* age in whole years; null = not a real date; a negative number = date in the future */
 function ageOf(dd,mm,yy){dd=+dd;mm=+mm;yy=+yy;if(!(dd>=1&&dd<=31&&mm>=1&&mm<=12&&yy>=1900))return null;var dt=new Date(yy,mm-1,dd);if(dt.getFullYear()!==yy||dt.getMonth()!==mm-1||dt.getDate()!==dd)return null;
- var n=new Date(),a=n.getFullYear()-yy;if(n.getMonth()<mm-1||(n.getMonth()===mm-1&&n.getDate()<dd))a--;return a<0||a>120?null:a}
+ var n=new Date(),a=n.getFullYear()-yy;if(n.getMonth()<mm-1||(n.getMonth()===mm-1&&n.getDate()<dd))a--;if(dt>n)return -1;return a>120?null:a}
 function dobIso(dd,mm,yy){return String(+yy).padStart(4,'0')+'-'+String(+mm).padStart(2,'0')+'-'+String(+dd).padStart(2,'0')}
+/* clear message for a date of birth that cannot be used ('' = fine; under-18 text is added by the caller's verb) */
+function dobProblem(dd,mm,yy,verb){if(!dd&&!mm&&!yy)return 'Please enter your date of birth.';var a=ageOf(dd,mm,yy);
+ if(a===null)return 'That date does not look right. Please check the day, month and year.';if(a<0)return 'Date of birth cannot be in the future.';
+ if(verb&&a<18)return 'Sorry, you must be 18 or older to '+verb+'.';return ''}
 function ageGate(){if(D.getElementById('ageGate'))return;
  var o=D.createElement('div');o.id='ageGate';o.className='tc-pop';o.setAttribute('role','dialog');o.setAttribute('aria-modal','true');o.setAttribute('aria-label','Age check');
  o.innerHTML='<div class="tc-card" style="height:auto;max-width:440px"><div class="tc-head"><b>One quick check</b></div><div class="tc-body" style="flex:none;overflow:visible"><p style="margin:12px 0">You must be 18 or older to use an account on Jangid Cuts. Please enter your date of birth.</p><div class="dob-row"><input class="input" id="agDd" inputmode="numeric" maxlength="2" placeholder="DD" aria-label="Day"><input class="input" id="agMm" inputmode="numeric" maxlength="2" placeholder="MM" aria-label="Month"><input class="input yy" id="agYy" inputmode="numeric" maxlength="4" placeholder="YYYY" aria-label="Year"></div><p class="age-note">We only check your age. Your date of birth is not saved.</p><p id="agErr" role="alert" style="color:#ff6b6b;margin:8px 0 0;min-height:1.2em"></p></div><div class="tc-foot"><button type="button" class="btn btn-primary" id="agGo">Confirm</button><button type="button" class="tc-link" id="agOut" style="align-self:center">Sign out</button></div></div>';
  D.body.appendChild(o);
- $('#agGo',o).onclick=function(){var d=$('#agDd',o).value,m=$('#agMm',o).value,y=$('#agYy',o).value,er=$('#agErr',o);
-  if(ageOf(d,m,y)===null){er.textContent='Please enter a valid date of birth (day, month, year).';return}
+ $('#agGo',o).onclick=function(){var d=$('#agDd',o).value.trim(),m=$('#agMm',o).value.trim(),y=$('#agYy',o).value.trim(),er=$('#agErr',o);
+  var pr=dobProblem(d,m,y,'');if(pr){er.textContent=pr;return}
   var b=this;b.disabled=true;er.textContent='';
   api('/api/me/age',{dob:dobIso(d,m,y)}).then(function(r){b.disabled=false;
    if(r.ok===false){if(r.underage){er.textContent=r.error;b.disabled=true;setTimeout(function(){location.reload()},3500);return}er.textContent=r.error||'Something went wrong. Please try again.';return}
    if(JCL.user)JCL.user.adult=true;o.remove();toast('Thank you ✓')})};
  $('#agOut',o).onclick=function(){try{sessionStorage.removeItem('jc-welcomed')}catch(e){}api('/api/auth/logout',{}).then(function(){location.reload()})}}
-JCL.tcOpen=tcOpen;JCL.ageOf=ageOf;JCL.dobIso=dobIso;JCL.ageGate=ageGate;
+JCL.tcOpen=tcOpen;JCL.ageOf=ageOf;JCL.dobIso=dobIso;JCL.dobProblem=dobProblem;JCL.ageGate=ageGate;
 })();
 function buildLogin(s){var m=$('#loginModal');if(!m)return;var body=$('.modal-body',m);var email='',name='',stage='signin',from='signin',usePw=false,cd=0,timer=null,codeNote='',dob='',bd='',bm='',by='';
  var head=$('.modal-head .eyebrow',m);
@@ -370,14 +377,14 @@ function buildLogin(s){var m=$('#loginModal');if(!m)return;var body=$('.modal-bo
   else if(stage==='newname'){h+=authTop('Welcome to Jangid Cuts')+'<div class="lg-rest" data-rv><p class="lg-done">'+ICON('check')+' Account created</p><p class="lg-sub">What should we call you?</p><form id="nmForm" novalidate><div class="field"><label for="nmName">Your name</label><input class="input" id="nmName" autocomplete="name" maxlength="80" value=""></div><button class="btn btn-primary lg-go" type="submit" id="nmGo">Continue</button></form><p class="lg-links"><button class="tc-link" type="button" id="nmSkip">Skip for now</button></p></div>'}
   body.innerHTML=h;bind()}
  function startCd(){cd=30;clearInterval(timer);timer=setInterval(function(){cd--;var r=$('#resend',body);if(r){r.disabled=cd>0;r.textContent=cd>0?'Resend code in '+cd+'s':'Resend code'}if(cd<=0)clearInterval(timer)},1000)}
- function sendCode(purpose,goStage,btn,note){btn&&(btn.disabled=true);return api('/api/auth/otp',{email:email,purpose:purpose,tc:true,cm:window.JC_CM||'tick',name:name,dob:dob}).then(function(r){btn&&(btn.disabled=false);if(r.ok===false){if(r.reason==='need_dob'){stage='signup';from='signup';draw();toast(r.error);authFail();return}if(r.reason==='underage'){if(stage!=='signup'){stage='signup';from='signup';draw()}var yi=$('#suYy',body);if(yi)fieldErr(yi,r.error);else toast(r.error);authFail();return}toast(r.error);authFail();return}var same=stage===goStage;codeNote=note||(same?codeNote:'');stage=goStage;startCd();draw();if(!note)toast('Code sent. Check your email.');setTimeout(function(){var c=$('#lgCode',body);c&&c.focus()},100)})}
+ function sendCode(purpose,goStage,btn,note){btn&&(btn.disabled=true);return api('/api/auth/otp',{email:email,purpose:purpose,tc:true,cm:window.JC_CM||'tick',name:name,dob:dob}).then(function(r){btn&&(btn.disabled=false);if(r.ok===false){if(r.reason==='need_dob'){stage='signup';from='signup';draw();toast(r.error);authFail();return}if(r.reason==='underage'){if(stage!=='signup'){stage='signup';from='signup';draw()}var yi=$('#suYy',body),um='Sorry, you must be 18 or older to create an account on Jangid Cuts.';if(yi)fieldErr(yi,um);toast(um);authFail();return}toast(r.error);authFail();return}var same=stage===goStage;codeNote=note||(same?codeNote:'');stage=goStage;startCd();draw();if(!note)toast('Code sent. Check your email.');setTimeout(function(){var c=$('#lgCode',body);c&&c.focus()},100)})}
  function bind(){$$('[data-tab]',body).forEach(function(b){b.onclick=function(){stage=b.dataset.tab;draw()}});
   var gb=$('#gBtn',body);if(gb)gb.onclick=function(){location.href='/auth/google/start?tc=1&next='+encodeURIComponent(location.pathname+location.search)};
   var up=$('#usePw',body);if(up)up.onclick=function(){email=$('#lgEmail',body).value.trim();usePw=!usePw;draw()};
   var fg=$('#forgot',body);if(fg)fg.onclick=function(){email=$('#lgEmail',body).value.trim();if(!email){fieldErr($('#lgEmail',body),'Enter your email first');authFail();return}from='signin';sendCode('reset','reset')};
   var lf=$('#lgForm',body);if(lf)lf.onsubmit=function(e){e.preventDefault();email=$('#lgEmail',body).value.trim();if(!/^\S+@\S+\.\S+$/.test(email)){fieldErr($('#lgEmail',body),'Please enter a valid email');authFail();return}if(!$('#lgTc',body).checked){toast('Please tick the Terms & Conditions box');return}
    if(usePw){var gob=$('#lgGo',body);gob&&(gob.disabled=true);api('/api/auth/login',{email:email,password:$('#lgPw',body).value,tc:true,cm:window.JC_CM||'tick'}).then(function(r){gob&&(gob.disabled=false);if(r.ok===false){if(r.reason==='no_account'||r.reason==='no_password'){usePw=false;from='signin';sendCode('login','code',gob,r.reason==='no_account'?'No account with this email yet — we’ve sent a code to create one':'This account has no password yet — we’ve emailed you a sign-in code');return}if(/wrong email or password/i.test(r.error||'')){fieldErr($('#lgPw',body),'Wrong email or password')}else toast(r.error);authFail();return}toast('Signed in ✓');authDone()});return}from='signin';sendCode('login','code',$('#lgGo',body))};
-  var sf=$('#suForm',body);if(sf)sf.onsubmit=function(e){e.preventDefault();name=$('#suName',body).value.trim();email=$('#suEmail',body).value.trim();if(!name){fieldErr($('#suName',body),'Please enter your name');authFail();return}if(!/^\S+@\S+\.\S+$/.test(email)){fieldErr($('#suEmail',body),'Please enter a valid email');authFail();return}bd=$('#suDd',body).value.trim();bm=$('#suMm',body).value.trim();by=$('#suYy',body).value.trim();var ag=JCL.ageOf(bd,bm,by);if(ag===null){fieldErr($('#suYy',body),'Please enter your date of birth (day, month, year)');authFail();return}if(ag<18){fieldErr($('#suYy',body),'You must be 18 or older to create an account on Jangid Cuts.');authFail();return}dob=JCL.dobIso(bd,bm,by);if(!$('#lgTc',body).checked){toast('Please tick the Terms & Conditions box');return}from='signup';sendCode('login','code',$('#suGo',body))};
+  var sf=$('#suForm',body);if(sf)sf.onsubmit=function(e){e.preventDefault();name=$('#suName',body).value.trim();email=$('#suEmail',body).value.trim();if(!name){fieldErr($('#suName',body),'Please enter your name');authFail();return}if(!/^\S+@\S+\.\S+$/.test(email)){fieldErr($('#suEmail',body),'Please enter a valid email');authFail();return}bd=$('#suDd',body).value.trim();bm=$('#suMm',body).value.trim();by=$('#suYy',body).value.trim();var dp=JCL.dobProblem(bd,bm,by,'create an account on Jangid Cuts');if(dp){fieldErr($('#suYy',body),dp);if(/18 or older/.test(dp))toast(dp);authFail();return}dob=JCL.dobIso(bd,bm,by);if(!$('#lgTc',body).checked){toast('Please tick the Terms & Conditions box');return}from='signup';sendCode('login','code',$('#suGo',body))};
   var cf=$('#codeForm',body);if(cf)cf.onsubmit=function(e){e.preventDefault();if(cf.dataset.busy==='1')return;var code=$('#lgCode',body).value.replace(/\D/g,'');if(code.length!==6){fieldErr($('#lgCode',body),'Enter the 6-digit code');authFail();return}
    cf.dataset.busy='1';var verifyStage=stage;if(stage==='code')api('/api/auth/verify',{email:email,code:code,name:name,tc:true,cm:window.JC_CM||'tick',dob:dob}).then(function(r){if(r.ok===false){cf.dataset.busy='0';if(stage!==verifyStage)return;fieldErr($('#lgCode',body),codeMsg(r.error));authFail();return}if(stage!==verifyStage)return;if(r.isNew&&!name){toast('Account created ✓');stage='newname';codeNote='';draw();setTimeout(function(){var n=$('#nmName',body);n&&n.focus()},120);return}toast(r.isNew?'Account created ✓':'Signed in ✓');authDone()});
    else api('/api/auth/reset',{email:email,code:code,password:$('#np1',body).value,confirm:$('#np2',body).value}).then(function(r){if(r.ok===false){cf.dataset.busy='0';if(stage!==verifyStage)return;var er=r.error||'';if(/code/i.test(er))fieldErr($('#lgCode',body),codeMsg(er));else if(/match/i.test(er))fieldErr($('#np2',body),er);else fieldErr($('#np1',body),er);authFail();return}if(stage!==verifyStage)return;toast('Password changed ✓');authDone()})};
