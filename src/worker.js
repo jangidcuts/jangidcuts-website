@@ -4,6 +4,7 @@ import { upiSweep } from './upi.js';
 import { handlePublic } from './public.js';
 import { libraryFile } from './library.js';
 import { handleAdmin, handleGoogle } from './admin.js';
+import { handleConsents } from './consents.js';
 import { retryOutbox, alertOwner, setOrigin, markPublicLive, publicOrigin, PUBLIC_HOST } from './mail.js';
 import { SEED_CATEGORIES, SEED_PORTFOLIO, SEED_PRODUCTS, SEED_REVIEWS } from './defaults.js';
 
@@ -123,6 +124,7 @@ export default {
       // Nov 1: bundle player files (signed token in the path; no cookie/session lookup per Range request)
       if (p.startsWith('/api/lf/') && (req.method === 'GET' || req.method === 'HEAD')) return await libraryFile(req, env, ctx, url);
       const s = await sessionOf(req, env);
+      if (p === '/api/admin/consents') return await handleConsents(req, env, url, s);
       if (p.startsWith('/api/admin/')) { const r = await handleAdmin(req, env, ctx, url, s); return r || err('Not found', 404); }
       if (p.startsWith('/api/') || p.startsWith('/u/') || p.startsWith('/v/')) { const r = await handlePublic(req, env, ctx, url, s); return r || err('Not found', 404); }
       if (p.startsWith('/auth/google/') || p === '/admin/mail/connect' || p === '/admin/mail/callback') { const r = await handleGoogle(req, env, url, s, { newSession, findOrCreateUser, cookie }); if (r) return r; }
