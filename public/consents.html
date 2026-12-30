@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<title>Consent records | Jangid Cuts admin</title>
+<link rel="icon" type="image/png" href="/favicon.png">
+<link rel="stylesheet" href="/assets/consents.css?v=1">
+</head>
+<body>
+<div class="wrap">
+  <a class="back" href="/admin">&lsaquo; Back to Admin</a>
+  <h1>Consent records</h1>
+  <p class="sub">Who agreed to the Terms and Privacy Policy, when, and for what. Times are in Indian time (IST).</p>
+  <div id="sum" class="sum"></div>
+  <div class="bar">
+    <input id="q" type="search" placeholder="Search by email or request number" autocomplete="off">
+    <select id="p" aria-label="Filter by purpose">
+      <option value="">All purposes</option>
+      <option value="signup">Account created</option>
+      <option value="login">Signed in</option>
+      <option value="age_18plus">18+ confirmed</option>
+      <option value="hire">Hire request</option>
+      <option value="ticket">Support ticket</option>
+      <option value="checkout">Checkout / payment</option>
+    </select>
+    <a id="csv" class="btn" href="/api/admin/consents?format=csv">Download CSV</a>
+  </div>
+  <div id="list"><p class="muted">Loading&hellip;</p></div>
+  <button id="more" class="btn hidden" type="button">Load more</button>
+</div>
+<script src="/assets/consents.js?v=1"></script>
+</body>
+</html>
